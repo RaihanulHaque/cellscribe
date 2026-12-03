@@ -1,0 +1,55 @@
+{
+  "manifest_version": 2,
+  "name": "Libre Thinker Mail",
+  "version": "1.1.0",
+  "description": "Summarize emails, draft replies, and improve or translate what you write, through your office's Libre Thinker Agent gateway.",
+  "author": "Sysnova Information Systems Ltd",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "mail@librethinkeragent.org",
+      "strict_min_version": "115.0"
+    }
+  },
+  "icons": {
+    "32": "icons/logo_32.png",
+    "64": "icons/logo_64.png"
+  },
+  "background": {
+    "scripts": [
+      "common.js",
+      "background.js"
+    ]
+  },
+  "permissions": [
+    "messagesRead",
+    "messagesModify",
+    "compose",
+    "storage",
+    "clipboardWrite",
+    "__GATEWAY_ORIGIN__/*"
+  ],
+  "message_display_action": {
+    "default_popup": "message.html",
+    "default_title": "Libre Thinker",
+    "default_label": "Libre Thinker",
+    "default_icon": {
+      "32": "icons/logo_32.png",
+      "64": "icons/logo_64.png"
+    }
+  },
+  "compose_action": {
+    "default_popup": "compose.html",
+    "default_title": "Libre Thinker",
+    "default_label": "Libre Thinker",
+    "default_icon": {
+      "32": "icons/logo_32.png",
+      "64": "icons/logo_64.png"
+    }
+  },
+  "options_ui": {
+    "page": "options.html"
+  },
+  "web_accessible_resources": [
+    "icons/logo_32.png"
+  ]
+}

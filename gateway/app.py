@@ -19,8 +19,10 @@ from typing import Any
 
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 
+import mailpack
 import packager
 import store
 import transcripts
@@ -90,8 +92,21 @@ OXT_PATH = _env("OXT", "/app/vendor/WriterAgent.oxt")
 TRANSCRIPTS = _env("TRANSCRIPTS", "on").strip().lower() not in ("0", "off", "false", "no")
 TRANSCRIPT_DIR = _env("TRANSCRIPT_DIR", "") or os.path.join(os.path.dirname(os.path.abspath(DB_PATH)), "transcripts")
 TRANSCRIPT_DAYS = int(_env("TRANSCRIPT_DAYS", "0") or 0)  # 0 = keep forever
+# Requests from the Thunderbird add-on carry whole emails. By default only their
+# metadata (device, model, tokens, cost) is logged; MAIL_TRANSCRIPTS=on keeps the text too.
+MAIL_TRANSCRIPTS = _env("MAIL_TRANSCRIPTS", "off").strip().lower() in ("1", "on", "true", "yes")
 
 app = FastAPI(title="Libre Thinker Agent Gateway", version="0.1.0")
+# Thunderbird checks CORS even for its own add-ons, so the mail add-on
+# (origin moz-extension://<random id>) needs these headers. Web pages get none:
+# their origins never match, and no cookies are used (tokens are bearer headers).
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"moz-extension://[0-9a-fA-F-]+",
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type", "X-LTA-Client"],
+    max_age=86400,
+)
 client: httpx.AsyncClient | None = None
 
 # --- Pricing -----------------------------------------------------------------
@@ -483,6 +498,17 @@ async def setup_oxt(request: Request) -> Response:
     )
 
 
+@app.get("/setup/LibreThinkerMail.xpi")
+async def setup_xpi(request: Request, device: dict[str, Any] = Depends(_require_device)) -> Response:
+    """The Thunderbird add-on with this device's token and model built in."""
+    base, token, model = _setup_params(request, device)
+    return Response(
+        mailpack.build_xpi(base, token, model),
+        media_type="application/x-xpinstall",
+        headers={"Content-Disposition": 'attachment; filename="LibreThinkerMail.xpi"', "Cache-Control": "no-store"},
+    )
+
+
 @app.get("/setup.sh")
 async def setup_script(request: Request, device: dict[str, Any] = Depends(_require_device)) -> PlainTextResponse:
     """Self-contained installer for one device: curl -H 'Authorization: Bearer TOKEN' URL | bash."""
@@ -559,13 +585,15 @@ async def chat_completions(
         **provider["headers"],
     }
     url = f"{provider['url']}/chat/completions"
+    client_name = request.headers.get("x-lta-client", "").strip().lower()[:32]
+    keep_text = client_name != "thunderbird" or MAIL_TRANSCRIPTS
 
     def record(status: int, *, response: dict[str, Any] | None = None, error: str | None = None,
                usage: dict[str, Any] | None = None, upstream_error: Any = None) -> None:
         """One request: the transcript line first, then the metadata row pointing at it."""
         latency = int((time.monotonic() - started) * 1000)
         ref = None
-        if transcripts.enabled():
+        if transcripts.enabled() and keep_text:
             ref = transcripts.write({
                 "device": {"id": int(device["id"]), "name": device["name"]},
                 "model": model, "provider": provider_name, "stream": stream,

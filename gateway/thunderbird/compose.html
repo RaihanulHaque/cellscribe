@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body data-mode="compose">
+<header><img src="icons/logo_32.png" alt=""><strong>Libre Thinker</strong><span id="scope">your text</span></header>
+<div class="grid">
+  <button data-action="improve">✔️ Fix &amp; improve</button>
+  <button data-action="shorter">✂️ Make shorter</button>
+  <button data-action="formal">👔 More formal</button>
+  <button data-action="friendly">🙂 More friendly</button>
+  <button data-action="translate_en">🌐 To English</button>
+  <button data-action="translate_bn">🌐 বাংলায়</button>
+</div>
+<textarea id="note" rows="2" placeholder="Write a draft: e.g. &quot;ask Rahim for the March sales report by Thursday&quot;"></textarea>
+<div class="grid" style="margin-top:6px">
+  <button data-action="write" class="wide" data-needs-note>✍️ Write it for me</button>
+</div>
+<p class="hint">Select part of your text to change only that part. Nothing changes until you click Insert, and Ctrl+Z undoes it.</p>
+<section id="result">
+  <h3 id="label"></h3>
+  <div id="output"></div>
+  <div class="row" id="actions"></div>
+</section>
+<script src="popup.js"></script>
+</body>
+</html>

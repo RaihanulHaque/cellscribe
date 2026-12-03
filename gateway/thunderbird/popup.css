@@ -1,0 +1,48 @@
+:root {
+  --bg: #ffffff; --fg: #1d2330; --muted: #5d6677; --line: #dfe3ea;
+  --btn: #f2f4f8; --btn-hover: #e6eaf1; --accent: #2f6fd6; --accent-fg: #fff;
+  --err-bg: #fdecec; --err-fg: #a12121; --out-bg: #f7f8fb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1f2229; --fg: #e8eaef; --muted: #a3aab8; --line: #353a45;
+    --btn: #2b2f38; --btn-hover: #363b46; --accent: #5b93ec; --accent-fg: #0f1115;
+    --err-bg: #3a2224; --err-fg: #f3a8a8; --out-bg: #262a32;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; width: 400px; padding: 12px; background: var(--bg); color: var(--fg);
+  font: 13px/1.45 system-ui, "Noto Sans", "Noto Sans Bengali", sans-serif;
+}
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+header img { width: 20px; height: 20px; }
+header strong { font-size: 14px; }
+header span { color: var(--muted); font-size: 12px; margin-left: auto; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+button {
+  font: inherit; color: var(--fg); background: var(--btn); border: 1px solid var(--line);
+  border-radius: 6px; padding: 7px 8px; cursor: pointer; text-align: left;
+}
+button:hover { background: var(--btn-hover); }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); text-align: center; font-weight: 600; }
+button.wide { grid-column: 1 / -1; }
+textarea {
+  width: 100%; margin-top: 8px; font: inherit; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; resize: vertical; min-height: 44px;
+}
+.hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+#result { margin-top: 10px; display: none; }
+#result.show { display: block; }
+#result h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 4px; }
+body[data-mode="compose"] { width: 480px; }
+#output {
+  white-space: pre-wrap; background: var(--out-bg); border: 1px solid var(--line); border-radius: 6px;
+  padding: 10px; max-height: 380px; overflow-y: auto; user-select: text; font-size: 13.5px; line-height: 1.55;
+}
+#output.error { background: var(--err-bg); color: var(--err-fg); border-color: transparent; }
+.row { display: flex; gap: 6px; margin-top: 8px; }
+.row button { flex: 1; text-align: center; }
+.busy::after { content: " …"; animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: .2; } }
