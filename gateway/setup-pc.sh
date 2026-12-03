@@ -325,10 +325,49 @@ add_lo_ppa() {
   ppa_ok
 }
 
+# ---------------------------------------------------------------- consent before changing installed software
+# Setup adds missing parts on its own. Anything that would REPLACE (upgrade or
+# downgrade) or REMOVE a package already on the PC is simulated first, shown,
+# and done only after a "y". No terminal to answer = no. LTA_YES=1 answers yes
+# (for IT doing a planned rollout).
+APT_DECLINED=""
+APT_FIX_CMD=""
+apt_changes() {   # effect of installing "$@" on installed packages: "change pkg old new" | "remove pkg" | "error ..."
+  LC_ALL=C apt-get -s -o Debug::NoLocking=1 install --allow-downgrades "$@" </dev/null 2>&1 | awk '
+    /^Inst / && $3 ~ /^\[/ { old=$3; gsub(/[][]/, "", old); new=$4; sub(/^\(/, "", new); print "change", $2, old, new }
+    /^Remv / { print "remove", $2 }
+    /^E: / { print "error", $0 }'
+}
+confirm_changes() {   # $1 = apt_changes output, $2 = why; returns 0 when allowed
+  local changes=$1 core_line old new verb removed n_change n_remove
+  [ -n "$changes" ] || return 0
+  n_change=$(printf '%s\n' "$changes" | grep -c '^change ')
+  n_remove=$(printf '%s\n' "$changes" | grep -c '^remove ')
+  removed=$(printf '%s\n' "$changes" | awk '$1=="remove"{print $2}' | head -n 12 | tr '\n' ' ')
+  echo >&2
+  warn "To set up LibreOffice for the agent, this PC's installed software would CHANGE:"
+  core_line=$(printf '%s\n' "$changes" | awk '$1=="change" && $2=="libreoffice-core"' | head -n1)
+  if [ -n "$core_line" ]; then
+    old=$(printf '%s' "$core_line" | awk '{print $3}'); new=$(printf '%s' "$core_line" | awk '{print $4}')
+    if dpkg --compare-versions "$new" lt "$old" 2>/dev/null; then verb="DOWNGRADE (older version)"; else verb="upgrade"; fi
+    printf '      LibreOffice %s  ->  %s   (%s)\n' "$(printf '%s' "${old#*:}" | sed 's/-.*//')" "$(printf '%s' "${new#*:}" | sed 's/-.*//')" "$verb" >&2
+  fi
+  [ "$n_change" -gt 0 ] && printf '      %s installed package(s) replaced by another version\n' "$n_change" >&2
+  [ "$n_remove" -gt 0 ] && printf '      %s package(s) REMOVED: %s%s\n' "$n_remove" "$removed" "$([ "$n_remove" -gt 12 ] && echo '...')" >&2
+  printf '   Why: %s\n' "$2" >&2
+  printf '   If you answer no, LibreOffice stays exactly as it is (the Thunderbird add-on is not affected).\n' >&2
+  if [ "${LTA_YES:-0}" = 1 ]; then say "LTA_YES=1: making these changes"; return 0; fi
+  case "$(ask "Make these changes? [y/N] ")" in
+    y|Y|yes|YES|Yes) return 0 ;;
+  esac
+  APT_DECLINED=1
+  return 1
+}
+
 apt_setup_lo() {
   [ -n "$SUDO" ] || [ "$(id -u)" = 0 ] || { warn "sudo is not available; cannot install LibreOffice parts"; return 1; }
   apt_update
-  local core n cand cn pkgs="" p
+  local core n cand cn pkgs="" look="" p changes errors allowed=""
   core=$(pkg_ver libreoffice-core); n=$(lo_num "$core")
   if [ -z "$n" ] || [ "$n" -lt 2408 ]; then
     cand=$(cand_ver libreoffice-core); cn=$(lo_num "$cand")
@@ -336,7 +375,19 @@ apt_setup_lo() {
       if [ "${LTA_NO_UPGRADE:-0}" = 1 ] || [ -z "$ubu_rel" ]; then
         TOO_OLD=${core:-${cand:-none}}; return 1
       fi
-      say "LibreOffice ${core:+${core#*:} }is older than 24.8 (or missing); adding the official LibreOffice PPA"
+      # Adding a software source and upgrading LibreOffice changes the PC: ask first.
+      echo >&2
+      warn "LibreOffice ${core:+${core#*:} }is older than 24.8 (or missing); the agent needs 24.8 or newer."
+      printf '   Setup can add the official LibreOffice PPA (ppa:libreoffice/ppa) and upgrade LibreOffice from it.\n' >&2
+      if [ "${LTA_YES:-0}" != 1 ]; then
+        case "$(ask "Add the PPA and upgrade LibreOffice? [y/N] ")" in
+          y|Y|yes|YES|Yes) ;;
+          *) APT_DECLINED=1; APT_FIX_CMD="sudo add-apt-repository -y ppa:libreoffice/ppa && sudo apt-get update && sudo apt-get install -y libreoffice python3-uno"
+             TOO_OLD=${core:-${cand:-none}}; return 1 ;;
+        esac
+      fi
+      allowed=upgrade
+      say "Adding the official LibreOffice PPA"
       add_lo_ppa
       cand=$(cand_ver libreoffice-core); cn=$(lo_num "$cand")
       if [ -z "$cn" ] || [ "$cn" -lt 2408 ]; then
@@ -349,7 +400,10 @@ apt_setup_lo() {
              $CORE_PKGS $(look_pkgs); do
       [ -n "$(cand_ver "$p")" ] && pkgs="$pkgs $p"
     done
-    say "Installing LibreOffice ${cand#*:} with Writer, Calc and Python support (this can take a few minutes)"
+    pkgs=$(printf '%s\n' $pkgs | sort -u | tr '\n' ' ')
+    changes=$(apt_changes $pkgs)
+    # An upgrade the user agreed to replaces versions by design; still ask about removals.
+    [ "$allowed" = upgrade ] && changes=$(printf '%s\n' "$changes" | grep -v '^change ')
   else
     # LibreOffice is new enough: add only what is missing, at the same version.
     for p in $CORE_PKGS $(look_pkgs); do
@@ -357,20 +411,44 @@ apt_setup_lo() {
       if [ "$p" = python3-uno ]; then [ "$(pkg_ver python3-uno)" = "$core" ] && continue
       else [ -n "$(pkg_ver "$p")" ] && continue; fi
       [ -n "$(cand_ver "$p")" ] || continue
-      if candidates "$p" | grep -qxF "$core"; then pkgs="$pkgs $p=$core"; else pkgs="$pkgs $p"; fi
+      if candidates "$p" | grep -qxF "$core"; then p="$p=$core"; fi
+      case " $(look_pkgs | tr '\n' ' ') " in *" ${p%%=*} "*) look="$look $p" ;; *) pkgs="$pkgs $p" ;; esac
     done
-    [ -n "$pkgs" ] || return 0
-    say "Installing missing LibreOffice parts:$(printf '%s' "$pkgs" | sed 's/=[^ ]*//g')"
+    [ -n "$pkgs$look" ] || { apt_complete; return; }   # nothing installable is missing
+    changes=$(apt_changes $pkgs $look)
+    if [ -n "$changes" ] && [ -n "$look" ]; then
+      # The look packages are cosmetic: never change LibreOffice for them.
+      look=""
+      changes=$([ -z "$pkgs" ] || apt_changes $pkgs)
+    fi
+    pkgs="$pkgs $look"
+    [ -n "$(printf '%s' "$pkgs" | tr -d ' ')" ] || { apt_complete; return; }
   fi
+  errors=$(printf '%s\n' "$changes" | sed -n 's/^error //p')
+  changes=$(printf '%s\n' "$changes" | grep -v '^error ' | grep -v '^$' || true)
+  if [ -n "$errors" ]; then
+    warn "apt cannot install the LibreOffice parts:"
+    printf '%s\n' "$errors" | head -n4 | sed 's/^/    apt: /' >&2
+    return 1
+  fi
+  APT_FIX_CMD="sudo apt-get install --allow-downgrades$(printf ' %s' $pkgs)"
+  if ! confirm_changes "$changes" "Ubuntu's LibreOffice Python support (python3-uno) only exists for its own LibreOffice version, so LibreOffice has to match it."; then
+    return 1
+  fi
+  [ -n "$changes" ] && allowed=yes
+  say "Installing LibreOffice parts:$(printf ' %s' $pkgs | sed 's/=[^ ]*//g') (this can take a few minutes)"
+  # Without consent, apt may not replace or remove anything (--no-remove, no downgrades).
+  local guard="--no-remove"
+  [ -n "$allowed" ] && guard="--allow-downgrades"
   # shellcheck disable=SC2086
-  out=$(apt_get install -y --allow-downgrades $(printf '%s\n' $pkgs | sort -u) 2>&1); rc=$?
+  out=$(apt_get install -y $guard $pkgs 2>&1); rc=$?
   if [ $rc != 0 ] && ! apt_complete; then
     # Big LibreOffice upgrades can stop halfway because apt orders them badly.
     # Let apt finish what it started, then try once more.
     say "Finishing the LibreOffice installation (second pass)"
-    apt_get -f install -y >/dev/null 2>&1
+    apt_get -f install -y --no-remove >/dev/null 2>&1
     # shellcheck disable=SC2086
-    out=$(apt_get install -y --allow-downgrades $(printf '%s\n' $pkgs | sort -u) 2>&1); rc=$?
+    out=$(apt_get install -y $guard $pkgs 2>&1); rc=$?
   fi
   if [ $rc != 0 ] && ! apt_complete; then
     # apt's exit code is not trusted: an unrelated broken package (e.g. a
@@ -404,6 +482,12 @@ if [ "$PKG" = apt ]; then
     if apt_setup_lo; then
       MODE=native; ok "LibreOffice $(pkg_ver libreoffice-core | sed 's/^[0-9]*://; s/-.*//') is ready (Writer, Calc, Python)"
       m=$(look_missing); [ -z "$m" ] || warn "Could not install the look packages:$m (LibreOffice may look dated)"
+    elif apt_complete; then
+      # Everything the agent needs was already there; only the optional look packages failed.
+      MODE=native
+      warn "Could not add the look packages:$(look_missing) (LibreOffice may look dated)"
+    elif [ -n "$APT_DECLINED" ]; then
+      warn "LibreOffice was left unchanged, as you chose."
     elif [ -z "$TOO_OLD" ]; then
       core=$(pkg_ver libreoffice-core)
       warn "Could not complete the system LibreOffice (core: ${core:-none}, python3-uno: $(pkg_ver python3-uno || true))."
@@ -419,6 +503,13 @@ fi
 [ -z "$MODE" ] && [ -n "$OPT" ] && has_loader "$OPT" && MODE=opt
 [ -z "$MODE" ] && has_flatpak && MODE=flatpak
 [ -z "$MODE" ] && has_snap && MODE=snap
+if [ -n "$APT_DECLINED" ] && [ -z "$MODE" ]; then
+  echo >&2
+  warn "The LibreOffice agent was NOT set up on this PC (nothing was changed). The Thunderbird add-on is not affected."
+  warn "For IT: to set it up, run this setup again and answer y, or run it with LTA_YES=1 (curl ... | LTA_YES=1 bash),"
+  [ -n "$APT_FIX_CMD" ] && warn "or install by hand:  $APT_FIX_CMD"
+  exit 2
+fi
 if [ -n "$TOO_OLD" ] && [ -z "$MODE" ]; then
   echo >&2
   warn "This PC's LibreOffice (${TOO_OLD#*:}) is too old: the agent needs 24.8 or newer. System: ${os_name:-unknown}"

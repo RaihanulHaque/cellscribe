@@ -39,14 +39,21 @@ Close LibreOffice before running it (it offers to force-close it). Steps:
    LibreOffice complete: version 24.8 or newer, Writer, Calc, the `python3-uno` that matches LibreOffice
    exactly (without it: `com.sun.star.loader.Python cannot be instantiated`), and the desktop look
    packages (`libreoffice-gtk3`, `libreoffice-style-yaru`, and `libreoffice-gnome` on GNOME).
-   - LibreOffice older than 24.8 is upgraded from the official LibreOffice PPA. On derivatives whose
+   - LibreOffice older than 24.8 can be upgraded from the official LibreOffice PPA. On derivatives whose
      codename the PPA does not know (Linux Mint), it adds the PPA for the Ubuntu base release
      (`UBUNTU_CODENAME`) as `/etc/apt/sources.list.d/libreoffice-ppa-lta.sources`.
-     `LTA_NO_UPGRADE=1` turns the upgrade off.
+     It asks before adding the PPA. `LTA_NO_UPGRADE=1` never offers the upgrade.
    - Large upgrades can stop halfway because of apt's ordering; the script runs `apt-get -f install`
      and a second pass. Success is judged by the installed packages, not apt's exit code, so an
      unrelated broken package (for example a half-installed `mysql-server`) does not stop it.
-   - LibreOffice is never downgraded. Apt sources are only changed for the PPA, and on an end-of-life
+   - Nothing installed is replaced or removed without consent. Every install is simulated first
+     (`apt-get -s`); if it would upgrade, downgrade or remove a package, the script lists the changes
+     (e.g. "LibreOffice 26.8 -> 26.2 (DOWNGRADE)", removed packages) and asks `[y/N]`, and adding the
+     PPA is asked about too. Without consent apt runs with `--no-remove` and without
+     `--allow-downgrades`. No answer (no terminal) counts as no: the LibreOffice part is skipped with
+     exit code 2 and the command for IT. `LTA_YES=1` answers yes. The look packages are never a
+     reason to change LibreOffice: if they would, they are skipped.
+   - Apt sources are only changed for the PPA (after a yes), and on an end-of-life
      Ubuntu only with `LTA_USE_OLD_RELEASES=1` (switching to `old-releases.ubuntu.com`, with
      `*.lta-bak` backups).
    - Other systems: uses an `/opt` official build, Flatpak or Snap LibreOffice if present (Snap through

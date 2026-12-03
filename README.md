@@ -285,9 +285,15 @@ has LibreOffice 24.8+ it takes seconds, and when LibreOffice must be upgraded it
 minutes and asks for the user's password. It is safe to re-run. What it does on the PC:
 
 - Checks the gateway and the token before touching anything.
-- On Ubuntu, Linux Mint and other Ubuntu-based systems: upgrades LibreOffice older than 24.8 from the
-  official LibreOffice PPA, and adds what is missing (Writer, Calc, the matching `python3-uno`, and the
-  desktop look packages, without which LibreOffice looks dated). `LTA_NO_UPGRADE=1` turns the upgrade off.
+- On Ubuntu, Linux Mint and other Ubuntu-based systems: adds what is missing at the installed
+  LibreOffice's own version (Writer, Calc, the matching `python3-uno`, and the desktop look packages,
+  without which LibreOffice looks dated). This happens without questions.
+- **It never replaces or removes installed software without asking.** If finishing the setup would
+  upgrade, downgrade or remove a package (LibreOffice older than 24.8, or a LibreOffice from a PPA or
+  `.deb` whose `python3-uno` is no longer available), it shows exactly what would change and asks
+  `[y/N]`. On no, or with nobody at the terminal, LibreOffice is left as it is, the LibreOffice part is
+  skipped (exit code 2) and the exact command for IT is printed. `LTA_YES=1` answers yes for a planned
+  rollout (`curl ... | LTA_YES=1 bash`). `LTA_NO_UPGRADE=1` never offers the PPA upgrade.
 - Installs the extension and writes the PC's token and model.
 - Warns when a second LibreOffice (App Center Snap or Flatpak) is installed: that copy does not get the
   agent, so remove it (`sudo snap remove libreoffice`) to make the menu open the right one.
@@ -536,7 +542,7 @@ firewall.
 | --- | --- |
 | `unsatisfied dependencies … dp_package.cxx:614` on install, or `setup.sh` says "LibreOffice too old" | LibreOffice older than 24.8. `setup.sh` upgrades it on Ubuntu-based systems; elsewhere, or with `LTA_NO_UPGRADE=1`, upgrade by hand (see [Requirements](#requirements)). |
 | `std::bad_alloc` on install | A conda or pyenv Python on `PATH`. Use `setup.sh`, or `PATH=/usr/bin:/bin unopkg add -f LibreThinkerAgent.oxt`. |
-| `service com.sun.star.loader.Python cannot be instantiated` | LibreOffice has no working Python component: `python3-uno` is missing or from a different build than LibreOffice. `setup.sh` installs the `python3-uno` that matches LibreOffice exactly (it never downgrades LibreOffice). Manual fix: `sudo apt install python3-uno`. The old message "LibreOffice 24.8 or newer is required" for this error was misleading. |
+| `service com.sun.star.loader.Python cannot be instantiated` | LibreOffice has no working Python component: `python3-uno` is missing or from a different build than LibreOffice. `setup.sh` installs the `python3-uno` that matches LibreOffice exactly. If only a different version exists (typically LibreOffice from a PPA that an Ubuntu upgrade disabled), it shows the LibreOffice version change needed and asks first. Manual fix: `sudo apt install python3-uno`. The old message "LibreOffice 24.8 or newer is required" for this error was misleading. |
 | `setup.sh` finishes, but LibreOffice shows no agent | A second LibreOffice (App Center Snap or Flatpak) opens from the menu and does not have the agent; `setup.sh` warns about it. Remove it (`sudo snap remove libreoffice`), or start `/usr/lib/libreoffice/program/soffice`. |
 | Writer and Calc greyed out in the Start Center | Only the LibreOffice base package is installed. Re-run `setup.sh`, or `sudo apt install libreoffice`. |
 | LibreOffice looks dated (old icons and widgets) | The desktop look packages are missing. `setup.sh` installs them; manually: `sudo apt install libreoffice-gtk3 libreoffice-gnome libreoffice-style-yaru`. |
