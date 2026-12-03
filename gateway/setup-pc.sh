@@ -5,6 +5,7 @@
 # From gateway: curl -fsSL -H "Authorization: Bearer lta_xxxxx" http://<gateway-ip>:8080/setup.sh | bash
 #
 # What it does:
+#   0. Installs the Libre Thinker Mail add-on into Thunderbird, if present (no sudo).
 #   1. Finds the LibreOffice on this PC (apt/deb, /opt official build, Flatpak, Snap).
 #   2. Makes sure LibreOffice can run Python extensions. If not, repairs it:
 #      apt-get update (switching an end-of-life Ubuntu to old-releases), then
@@ -71,6 +72,124 @@ if [ -z "$MODEL" ]; then
 fi
 [ -n "$MODEL" ] || die "Could not determine a model for this device."
 ok "Model: $MODEL"
+
+# ---------------------------------------------------------------- Thunderbird add-on
+# Done first and never fatal: mail help should work even if LibreOffice cannot
+# be set up. No sudo: the add-on goes into the user's own Thunderbird profile.
+TB_ADDON_ID=mail@librethinkeragent.org
+tb_profiles() {   # every profile directory listed in a profiles.ini
+  local root ini line path rel
+  # Older Thunderbird uses ~/.thunderbird; newer ones the XDG folder
+  # ~/.config/thunderbird. The Snap keeps either under ~/snap/thunderbird
+  # (the XDG one per revision, "current" = the one in use); Flatpak under ~/.var/app.
+  for root in "$HOME/.thunderbird" "$HOME/.config/thunderbird" "$HOME/.config/mozilla/thunderbird" \
+              "$HOME/snap/thunderbird/common/.thunderbird" "$HOME/snap/thunderbird/current/.config/thunderbird" \
+              "$HOME/.var/app/org.mozilla.Thunderbird/.thunderbird" "$HOME/.var/app/org.mozilla.Thunderbird/config/thunderbird"; do
+    ini="$root/profiles.ini"
+    [ -f "$ini" ] || continue
+    path=""; rel=1
+    while IFS= read -r line || [ -n "$line" ]; do
+      line=${line%$'\r'}
+      case "$line" in
+        \[*) [ -n "$path" ] && emit_profile "$root" "$path" "$rel"; path=""; rel=1 ;;
+        Path=*) path=${line#Path=} ;;
+        IsRelative=*) rel=${line#IsRelative=} ;;
+      esac
+    done < "$ini"
+    [ -n "$path" ] && emit_profile "$root" "$path" "$rel"
+  done
+}
+emit_profile() {
+  local d
+  if [ "$3" = 1 ]; then d="$1/$2"; else d="$2"; fi
+  [ -d "$d" ] && [ -f "$d/prefs.js" ] && echo "$d"
+  return 0
+}
+tb_installed() {
+  command -v thunderbird >/dev/null 2>&1 || [ -d "$HOME/.thunderbird" ] || [ -d "$HOME/snap/thunderbird" ] \
+    || { command -v flatpak >/dev/null && flatpak info org.mozilla.Thunderbird >/dev/null 2>&1; }
+}
+install_thunderbird_addon() {
+  tb_installed || { say "Thunderbird not found; skipping the mail add-on"; return 0; }
+  local profiles xpi p n=0
+  profiles=$(tb_profiles | sort -u)
+  if [ -z "$profiles" ]; then
+    warn "Thunderbird has not been opened on this PC yet. Open it once (set up the mail account), then run this setup again to add Libre Thinker Mail."
+    return 0
+  fi
+  say "Installing the Libre Thinker Mail add-on for Thunderbird"
+  xpi=$(mktemp) || return 0
+  if ! curl -fsSL --max-time 60 -H "Authorization: Bearer $TOKEN" "$GATEWAY/setup/LibreThinkerMail.xpi" > "$xpi" \
+     || [ "$(head -c 2 "$xpi")" != PK ]; then
+    warn "Could not download the Thunderbird add-on from the gateway; skipping it."
+    rm -f "$xpi"; return 0
+  fi
+  while IFS= read -r p; do
+    mkdir -p "$p/extensions" || continue
+    ( umask 077; cp "$xpi" "$p/extensions/$TB_ADDON_ID.xpi" ) || continue
+    # Thunderbird asks before enabling an add-on another program put in the
+    # profile. Allow that for this profile only (scope 1 = profile folder),
+    # so the add-on starts without a question.
+    touch "$p/user.js"
+    grep -v 'extensions\.autoDisableScopes' "$p/user.js" > "$p/user.js.lta-tmp" 2>/dev/null || true
+    printf 'user_pref("extensions.autoDisableScopes", 14);\n' >> "$p/user.js.lta-tmp"
+    mv "$p/user.js.lta-tmp" "$p/user.js"
+    n=$((n + 1))
+  done <<EOF
+$profiles
+EOF
+  rm -f "$xpi"
+  [ $n -gt 0 ] || return 0
+  ok "Thunderbird add-on copied to $n profile(s)"
+  # Thunderbird only registers an add-on found in the profile folder on one
+  # start, and runs it from the next. Do that first start here, invisibly,
+  # so the user's next normal start already shows the button.
+  while tb_running; do
+    if [ -r /dev/tty ]; then
+      ans=$(ask "Thunderbird is open. Close it (≡ menu > Quit), then press Enter (or type 'skip'): ")
+      [ "$ans" = skip ] && break
+    else
+      break
+    fi
+  done
+  if tb_running; then
+    warn "Thunderbird is still open: close and reopen it TWICE to load Libre Thinker Mail."
+    return 0
+  fi
+  say "Registering the add-on with Thunderbird (about 20 seconds)"
+  tb_warmup
+  if tb_registered "$profiles"; then
+    ok "Libre Thinker Mail is ready: open Thunderbird and look for the Libre Thinker button on an email"
+  else
+    warn "Open Thunderbird, close it, and open it again: Libre Thinker Mail appears from the second start."
+  fi
+  return 0
+}
+tb_running() { pgrep -x thunderbird-bin >/dev/null 2>&1 || pgrep -x thunderbird >/dev/null 2>&1; }
+tb_registered() {   # Thunderbird has given the add-on its internal id in some profile
+  local p
+  while IFS= read -r p; do grep -q "$TB_ADDON_ID" "$p/prefs.js" 2>/dev/null && return 0; done <<EOF
+$1
+EOF
+  return 1
+}
+tb_warmup() {   # one invisible start of the default profile, then stop it
+  local i
+  command -v thunderbird >/dev/null 2>&1 || return 0   # e.g. Flatpak only: user restarts twice
+  ( thunderbird --headless >/dev/null 2>&1 </dev/null & )
+  for i in $(seq 1 20); do sleep 1; tb_registered "$profiles" && break; done
+  sleep 2
+  pkill -TERM -f 'thunderbird(-bin)? --headless' 2>/dev/null
+  for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -f 'thunderbird(-bin)? --headless' >/dev/null 2>&1 || break; sleep 1; done
+  pkill -KILL -f 'thunderbird(-bin)? --headless' 2>/dev/null
+  sleep 1
+  # A killed Thunderbird can leave its lock behind; nothing else is running.
+  tb_running || while IFS= read -r i; do rm -f "$i/lock" "$i/.parentlock"; done <<EOF
+$profiles
+EOF
+  return 0
+}
+install_thunderbird_addon
 
 # ---------------------------------------------------------------- LibreOffice discovery
 os_id=""; os_like=""; os_rel=""; os_name=""; ubu_rel=""

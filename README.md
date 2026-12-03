@@ -295,6 +295,35 @@ minutes and asks for the user's password. It is safe to re-run. What it does on 
 Other routes (`provision_pc.py`, Flatpak, many PCs, and updating PCs) are in
 [docs/office-pc-setup.md](docs/office-pc-setup.md).
 
+### Thunderbird: Libre Thinker Mail
+
+The same `setup.sh` command also installs the **Libre Thinker Mail** add-on into Thunderbird
+(Ubuntu Snap, `.deb`, or Flatpak), with the PC's token already inside, so there is nothing to type.
+It is done before the LibreOffice step and never stops the script, and it needs no password.
+Thunderbird must have been opened once on the PC (so a profile exists); if it is open during
+setup, restart it afterwards.
+
+In Thunderbird, a **Libre Thinker** button appears:
+
+- **On an open email:** *Summarize*, *Suggest reply* (then *Open reply with this text*), *Translate to
+  English*, *বাংলায় অনুবাদ*, and *Ask about this email*.
+- **In the compose window:** *Fix & improve*, *Make shorter*, *More formal*, *More friendly*, translate
+  to English or Bangla, and *Write it for me* from a one-line instruction (in a reply, it reads the
+  original email). It changes the selected text, or the user's own text above the quoted email.
+  Nothing changes until the user clicks *Insert into email*, and Ctrl+Z undoes it.
+
+The add-on never sends mail and never reads the inbox by itself: it only sees the email or draft
+the user runs it on. Its requests appear in the dashboard under the PC's name. By default the
+conversation log keeps only their metadata (tokens, cost), not the email text; set
+`LIBRETHINKERAGENT_MAIL_TRANSCRIPTS=on` to keep the text too.
+
+How it is installed: the gateway builds `LibreThinkerMail.xpi` for the PC
+(`/setup/LibreThinkerMail.xpi`, token required), and the script copies it to each Thunderbird
+profile's `extensions/` folder. It also sets `extensions.autoDisableScopes` to `14` in that profile's
+`user.js`, so Thunderbird turns on add-ons placed in the profile folder without asking. To install
+it by hand instead, download the file with the PC's token and use **Add-ons → ⚙ → Install Add-on
+From File**.
+
 ---
 
 ## Verifying the setup
@@ -335,6 +364,7 @@ All settings are environment variables in `gateway/.env`.
 | `LIBRETHINKERAGENT_DB` | no | `/data/librethinkeragent.db` | SQLite path inside the container. |
 | `LIBRETHINKERAGENT_TRANSCRIPTS` | no | `on` | Save every request in full to the conversation log. `off` keeps metadata only. |
 | `LIBRETHINKERAGENT_TRANSCRIPT_DAYS` | no | `0` | Delete conversation-log days older than this. `0` keeps them forever. |
+| `LIBRETHINKERAGENT_MAIL_TRANSCRIPTS` | no | `off` | Requests from the Thunderbird add-on contain whole emails. `off` logs only their metadata; `on` keeps their full text in the conversation log too. |
 | `LIBRETHINKERAGENT_TRANSCRIPT_DIR` | no | `transcripts/` next to the database | Where the daily log files are written inside the container. |
 | `LIBRETHINKERAGENT_OXT` | no | `/app/vendor/WriterAgent.oxt` | Base extension package the gateway patches into `LibreThinkerAgent.oxt`. |
 

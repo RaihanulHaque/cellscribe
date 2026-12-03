@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body data-mode="message">
+<header><img src="icons/logo_32.png" alt=""><strong>Libre Thinker</strong><span>this email</span></header>
+<div class="grid">
+  <button data-action="summarize">📝 Summarize</button>
+  <button data-action="reply">↩️ Suggest reply</button>
+  <button data-action="translate_en">🌐 Translate to English</button>
+  <button data-action="translate_bn">🌐 বাংলায় অনুবাদ</button>
+</div>
+<textarea id="note" rows="2" placeholder="Optional: what should the reply say? Or ask a question about this email."></textarea>
+<div class="grid" style="margin-top:6px">
+  <button data-action="ask" class="wide" data-needs-note>❓ Ask about this email</button>
+</div>
+<p class="hint">The answer appears at the top of the email.</p>
+<section id="result">
+  <h3 id="label"></h3>
+  <div id="output"></div>
+  <div class="row" id="actions"></div>
+</section>
+<script src="popup.js"></script>
+</body>
+</html>
