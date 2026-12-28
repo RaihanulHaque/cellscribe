@@ -146,6 +146,8 @@ Tasks that failed at least once (run 1, run 2). The other 17 tasks passed in eve
 
 ## How the test was run
 
+To run it yourself on any OpenRouter model, see [benchmark/README.md](benchmark/README.md).
+
 - **Tasks.** The same 22 office tasks as the README's [Tested behaviour](docs/tested-behaviour.md):
   11 on `samples/sales_register.csv` (150 invoices) and 11 on the `.docx` files in `samples/`.
   Each task has an automatic check against figures computed from the source data.
