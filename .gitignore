@@ -17,3 +17,7 @@ venv/
 
 # LibreOffice document lock files
 .~lock.*#
+
+# Benchmark output
+/benchmark/work/
+/benchmark/results/
