@@ -1,14 +1,17 @@
 # Benchmark: open-weight models for Libre Thinker Agent
 
 Can a model small enough to host in-house do the work Libre Thinker Agent asks of it? This page records
-benchmark runs on 17 and 18 November 2026 (and Muse Glimmer 1.5 on 21 December 2026) against the same office tasks used to validate the gateway.
+benchmark runs on 17 and 18 November 2026, with Muse Glimmer 1.5 added on 21 December and DeepSeek V4.1
+Flash 1214 and Mistral 5 on 28 December, against the same office tasks used to validate the gateway.
 
 ## Summary
 
-- **Qwen 3.8 27B matched the hosted model.** Both Qwen 3.8 27B and DeepSeek V4.1 Flash (the current
-  default) passed 21 of 22 tasks.
+- **Qwen 3.8 27B matched the hosted model.** Both Qwen 3.8 27B and DeepSeek V4.1 Flash 1017 (the
+  gateway's default at the time) passed 21 of 22 tasks.
 - **Meta's Muse Glimmer 1.5 also passed 21 of 22**, in 2.9 minutes against 6.7 to 7.8 for the other two, at
   $0.15. It is a 30B dense open-weight model. It missed only Calc *VAT columns* (not all 150 rows correct).
+- **DeepSeek V4.1 Flash 1214, Mistral 5 Flash and Mistral 5 Nano averaged 21 of 22** over repeated runs
+  ([December update](#update-28-december-2026-deepseek-1214-and-mistral-5)).
 - **Mistral Large 4 scored 20 of 22**, close behind, but at about 3.4 times Qwen's cost and 5.5 times
   DeepSeek's ($0.48 against $0.14 and $0.09), and it was slower.
 - **Nothing smaller came close.** The best of the smaller models scored 17 of 22.
@@ -41,6 +44,45 @@ first attempt. Its Calc chart task alone took about 8 minutes.
 
 Qwen 3.5 9B's Calc chart task never recorded a result (the run hit its time limit), so its Calc
 figure is out of 10 and its total is a floor.
+
+## Update, 28 December 2026: DeepSeek 1214 and Mistral 5
+
+Three models released in December, and the older DeepSeek 1017 for comparison, run with the same tasks and checks, **twice each**. Each cell shows
+run 1, run 2; scores are out of 22 (Calc and Writer out of 11 each).
+
+| Model | Reasoning | Passed | Calc | Writer | Cost | Time | Tool errors |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| DeepSeek V4.1 Flash 1214 (`deepseek/deepseek-v4.1-flash-1214`) | default | **20, 22** | 10, 11 | 10, 11 | $0.05, $0.03 | 3.7, 3.8 min | 2, 1 |
+| DeepSeek V4.1 Flash 1214 | low | **22, 20** | 11, 10 | 11, 10 | $0.05, $0.03 | 3.3, 5.2 min | 2, 4 |
+| DeepSeek V4.1 Flash 1017 (`deepseek/deepseek-v4.1-flash-1017`) | low | **22, 20** | 11, 9 | 11, 11 | $0.06, $0.03 | 6.7, 6.4 min | 2, 2 |
+| Mistral 5 Flash (`mistralai/mistral-5-flash`) | default | **21, 21** | 10, 10 | 11, 11 | $0.05, $0.04 | 6.3, 5.0 min | 0, 0 |
+| Mistral 5 Nano (`mistralai/mistral-5-nano`) | default | **21, 21** | 11, 11 | 10, 10 | $0.03, $0.02 | 5.2, 4.7 min | 0, 0 |
+
+"Low" reasoning is what the gateway sends for DeepSeek models; "default" sends no reasoning setting, as
+in the runs above.
+
+Tasks that failed at least once (run 1, run 2). The other 17 tasks passed in every run.
+
+| Task | DeepSeek 1214 | DeepSeek 1214 (low) | DeepSeek 1017 (low) | Mistral 5 Flash | Mistral 5 Nano |
+| --- | --- | --- | --- | --- | --- |
+| Calc: Management summary | F, P | P, F | P, F | F, F | P, P |
+| Calc: Professional formatting | P, P | P, P | P, F | P, P | P, P |
+| Writer: Executive summary | P, P | P, P | P, P | P, P | P, F |
+| Writer: Proofread memo | F, P | P, F | P, P | P, P | P, P |
+| Writer: Risk table | P, P | P, P | P, P | P, P | F, P |
+
+- **Accuracy is a tie.** Every setup averaged 21 of 22, the same as the best models above.
+- **DeepSeek 1214 was faster than 1017** at the same setting (3.3 and 5.2 minutes against 6.7 and 6.4),
+  mostly on the chart task. That task still varies: 17 to 25 seconds in three runs, 123 in the fourth.
+- **Mistral 5 had no tool errors.** Flash has 422B parameters (24B active) and Nano 95B (7B active). Both
+  are open-weight previews released on 17 December, not final versions.
+- **Management summary** fails when the reply leaves out the unpaid-invoice count (26). The prompt does
+  not ask for it, so this is an omission rather than a wrong answer.
+- **Proofread memo** (DeepSeek 1214): every error was fixed and no text was lost, but the To/From/Date
+  lines were merged into one paragraph.
+- **Real failures:** DeepSeek 1017 stopped without formatting the sheet, and Mistral 5 Nano stopped without
+  adding the risk table. Nano's other miss was an executive summary with too few key facts.
+- Times were measured with four to six instances running at once, on OpenRouter.
 
 ## Qwen 3.8 27B against DeepSeek V4.1 Flash, task by task
 
@@ -111,7 +153,7 @@ figure is out of 10 and its total is a floor.
   the sidebar does it: one tool call per model turn, document context refreshed after each change,
   at most 8 tool rounds.
 - **Models.** Called directly on OpenRouter (not through the gateway), with the same tools for every
-  model. One run per model, in an isolated LibreOffice profile on a copy of the files.
+  model. One run per model (two per setup on 28 December), in an isolated LibreOffice profile on a copy of the files.
 - **Parallel runs.** Several LibreOffice instances ran at once, each with its own profile and its
   own copy of the sample files.
 
@@ -133,7 +175,7 @@ figure is out of 10 and its total is a floor.
 
 ## Limitations
 
-- **One run per model.** Differences of one or two tasks are within run-to-run noise.
+- **One or two runs per model.** Differences of one or two tasks are within run-to-run noise.
 - **Quality, not speed.** The models ran on OpenRouter. How fast they would answer on hardware you
   own was not measured. A 27B model needs roughly 17 to 20 GB of memory at 4-bit, and each request
   carries about 20,000 tokens of sheet context, so a GPU is likely needed.
