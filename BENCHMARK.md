@@ -25,6 +25,9 @@ and tool time only, not opening files or restarting LibreOffice.
 
 | Model | Passed | Calc | Writer | Cost | Time | Tool errors |
 | --- | --- | --- | --- | --- | --- | --- |
+| DeepSeek V4.1 Flash 1214 (`deepseek/deepseek-v4.1-flash-1214`), 2 runs | **20, 22**/22 | 10, 11/11 | 10, 11/11 | $0.05, $0.03 | 3.7, 3.8 min | 2, 1 |
+| Mistral 5 Flash (`mistralai/mistral-5-flash`), 2 runs | **21, 21**/22 | 10, 10/11 | 11, 11/11 | $0.05, $0.04 | 6.3, 5.0 min | 0, 0 |
+| Mistral 5 Nano (`mistralai/mistral-5-nano`), 2 runs | **21, 21**/22 | 11, 11/11 | 10, 10/11 | $0.03, $0.02 | 5.2, 4.7 min | 0, 0 |
 | Muse Glimmer 1.5 (`meta/muse-glimmer-1.5`) | **21**/22 | 10/11 | 11/11 | $0.15 | 2.9 min | 2 |
 | Qwen 3.8 27B (`qwen/qwen3.8-27b`) | **21**/22 | 11/11 | 10/11 | $0.14 | 7.8 min | 0 |
 | DeepSeek V4.1 Flash (`deepseek/deepseek-v4.1-flash-1017`) | **21**/22 | 10/11 | 11/11 | $0.09 | 6.7 min | 3 |
@@ -37,6 +40,8 @@ and tool time only, not opening files or restarting LibreOffice.
 | Ministral 14B (`mistralai/ministral-14b-2512`) | **13**/22 | 4/11 | 9/11 | $0.11 | 13.2 min | 4 |
 | Mistral Small 3.2 (`mistralai/mistral-small-3.2-24b-instruct`) | **11**/22 | 6/11 | 5/11 | $0.04 | 12.9 min | 14 |
 
+DeepSeek 1214 and Mistral 5 were run twice each on 28 December; see the
+[December update](#update-28-december-2026-deepseek-1214-and-mistral-5) for details.
 Muse Glimmer 1.5 was run on 21 December with the same harness, tasks and checks, as a single run.
 Mistral Large 4 was run on 18 November, after the others. Its Writer half was re-run after the
 OpenRouter account ran out of credits partway through the first attempt; the Calc half is from the
@@ -119,30 +124,32 @@ Tasks that failed at least once (run 1, run 2). The other 17 tasks passed in eve
 
 ## Pass/fail by model and task
 
-| Task | Muse Glimmer 1.5 | Qwen 3.8 27B | DeepSeek V4.1 Flash | Mistral Large 4 | Qwen 3.6 35B-A3B | Gemma 4 31B | gpt-oss-20B | Qwen 3.5 9B | Gemma 4 26B-A4B | Ministral 14B | Mistral Small 3.2 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Calc: Management summary | P | P | F | F | P | F | P | P | F | F | F |
-| Calc: Outstanding dues | P | P | P | P | F | F | F | F | F | F | F |
-| Calc: Filtered count | P | P | P | P | P | P | F | P | P | F | F |
-| Calc: Monthly revenue | P | P | P | P | P | P | F | P | P | P | P |
-| Calc: VAT columns | F | P | P | P | F | P | F | P | P | F | P |
-| Calc: Totals row | P | P | P | P | P | P | F | P | F | F | F |
-| Calc: Region summary sheet | P | P | P | P | P | P | P | P | F | F | P |
-| Calc: Sort | P | P | P | P | F | P | P | P | P | P | P |
-| Calc: Highlight unpaid | P | P | P | P | P | P | F | P | P | F | F |
-| Calc: Professional formatting | P | P | P | P | P | P | P | P | P | P | P |
-| Calc: Chart | P | P | P | P | P | P | P | - | F | P | P |
-| Writer: Summarise report | P | F | P | P | P | P | F | F | F | P | F |
-| Writer: Ask a question | P | P | P | P | P | P | P | P | P | P | P |
-| Writer: Executive summary | P | P | P | P | P | F | F | F | F | P | P |
-| Writer: Proofread memo | P | P | P | P | F | F | P | P | P | P | F |
-| Writer: Formal tone | P | P | P | P | P | P | P | F | P | P | P |
-| Writer: Notes to minutes | P | P | P | P | P | F | P | F | P | P | P |
-| Writer: Letter from points | P | P | P | P | P | P | P | P | P | P | P |
-| Writer: Translate to Bangla | P | P | P | F | F | P | P | P | P | P | F |
-| Writer: Risk table | P | P | P | P | P | P | P | F | P | P | F |
-| Writer: Apply headings | P | P | P | P | P | P | P | P | F | F | F |
-| Writer: Find and replace | P | P | P | P | P | P | P | F | P | F | F |
+Two letters mean two runs (run 1, run 2).
+
+| Task | DeepSeek 1214 | Mistral 5 Flash | Mistral 5 Nano | Muse Glimmer 1.5 | Qwen 3.8 27B | DeepSeek V4.1 Flash | Mistral Large 4 | Qwen 3.6 35B-A3B | Gemma 4 31B | gpt-oss-20B | Qwen 3.5 9B | Gemma 4 26B-A4B | Ministral 14B | Mistral Small 3.2 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Calc: Management summary | F, P | F, F | P, P | P | P | F | F | P | F | P | P | F | F | F |
+| Calc: Outstanding dues | P, P | P, P | P, P | P | P | P | P | F | F | F | F | F | F | F |
+| Calc: Filtered count | P, P | P, P | P, P | P | P | P | P | P | P | F | P | P | F | F |
+| Calc: Monthly revenue | P, P | P, P | P, P | P | P | P | P | P | P | F | P | P | P | P |
+| Calc: VAT columns | P, P | P, P | P, P | F | P | P | P | F | P | F | P | P | F | P |
+| Calc: Totals row | P, P | P, P | P, P | P | P | P | P | P | P | F | P | F | F | F |
+| Calc: Region summary sheet | P, P | P, P | P, P | P | P | P | P | P | P | P | P | F | F | P |
+| Calc: Sort | P, P | P, P | P, P | P | P | P | P | F | P | P | P | P | P | P |
+| Calc: Highlight unpaid | P, P | P, P | P, P | P | P | P | P | P | P | F | P | P | F | F |
+| Calc: Professional formatting | P, P | P, P | P, P | P | P | P | P | P | P | P | P | P | P | P |
+| Calc: Chart | P, P | P, P | P, P | P | P | P | P | P | P | P | - | F | P | P |
+| Writer: Summarise report | P, P | P, P | P, P | P | F | P | P | P | P | F | F | F | P | F |
+| Writer: Ask a question | P, P | P, P | P, P | P | P | P | P | P | P | P | P | P | P | P |
+| Writer: Executive summary | P, P | P, P | P, F | P | P | P | P | P | F | F | F | F | P | P |
+| Writer: Proofread memo | F, P | P, P | P, P | P | P | P | P | F | F | P | P | P | P | F |
+| Writer: Formal tone | P, P | P, P | P, P | P | P | P | P | P | P | P | F | P | P | P |
+| Writer: Notes to minutes | P, P | P, P | P, P | P | P | P | P | P | F | P | F | P | P | P |
+| Writer: Letter from points | P, P | P, P | P, P | P | P | P | P | P | P | P | P | P | P | P |
+| Writer: Translate to Bangla | P, P | P, P | P, P | P | P | P | F | F | P | P | P | P | P | F |
+| Writer: Risk table | P, P | P, P | F, P | P | P | P | P | P | P | P | F | P | P | F |
+| Writer: Apply headings | P, P | P, P | P, P | P | P | P | P | P | P | P | P | F | F | F |
+| Writer: Find and replace | P, P | P, P | P, P | P | P | P | P | P | P | P | F | P | F | F |
 
 ## How the test was run
 
